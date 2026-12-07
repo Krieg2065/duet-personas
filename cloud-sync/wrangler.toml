@@ -1,0 +1,11 @@
+name = "duet-personas-sync"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+# Create your KV namespace once with:
+#   npx wrangler kv namespace create PERSONAS_KV
+# Then paste the returned id below and set your bearer secret:
+#   npx wrangler secret put SYNC_TOKEN
+[[kv_namespaces]]
+binding = "PERSONAS_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

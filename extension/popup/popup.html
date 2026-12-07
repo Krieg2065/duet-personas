@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Duet Personas</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="pop-root">
+      <header class="pop-header">
+        <div class="pop-brand">
+          <span class="pop-orb"></span>
+          <div>
+            <h1>Duet Personas</h1>
+            <p>Grok Bot × Dots UI for Claude Duet</p>
+          </div>
+        </div>
+        <label class="pop-switch" title="Enable Persona UI">
+          <input id="toggle-enabled" type="checkbox" checked />
+          <span class="pop-slider"></span>
+        </label>
+      </header>
+
+      <section id="status-card" class="pop-card">
+        <div class="pop-status-line">
+          <span id="status-dot" class="pop-dot"></span>
+          <span id="status-text">Checking active tab…</span>
+        </div>
+        <div id="status-meta" class="pop-meta"></div>
+      </section>
+
+      <div class="pop-actions">
+        <button id="btn-open-duet" type="button" class="pop-btn pop-btn--primary">Open Claude Duet</button>
+        <button id="btn-settings" type="button" class="pop-btn">Cloud Sync & Theme</button>
+      </div>
+
+      <footer class="pop-footer">
+        <span><kbd>⌘K</kbd> Switch agent</span>
+        <span><kbd>⌥P</kbd> Native UI</span>
+      </footer>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

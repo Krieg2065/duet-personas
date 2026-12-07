@@ -1,0 +1,1124 @@
+/* ==========================================================================
+   Duet Personas — Minimal, Flat, Original Claude Branding
+   Keeps Claude Duet's native top navigation bar, native account selector,
+   and chat feed untouched. Swaps channel icons (sidebar + top-left header)
+   for flat Bot personas & visual Create/Customize Bot picker. Zero gradients.
+   ========================================================================== */
+
+:root {
+  --dp-rail-width: 288px;
+  --dp-clay: #d87756;
+
+  /* Exact Claude Duet dark surfaces */
+  --dp-bg: #191919;
+  --dp-surface: #222221;
+  --dp-elevated: #2c2c2a;
+  --dp-hover: rgba(255, 255, 255, 0.055);
+  --dp-active: rgba(255, 255, 255, 0.085);
+  --dp-border: rgba(255, 255, 255, 0.075);
+  --dp-border-strong: rgba(255, 255, 255, 0.14);
+  --dp-text: rgba(255, 255, 255, 0.92);
+  --dp-text-secondary: rgba(255, 255, 255, 0.66);
+  --dp-text-muted: rgba(255, 255, 255, 0.44);
+  --dp-shadow: 0 22px 54px rgba(0, 0, 0, 0.56);
+  --dp-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+html.dp-theme-light {
+  --dp-bg: #f5f4ef;
+  --dp-surface: #ffffff;
+  --dp-elevated: #eae8e0;
+  --dp-hover: rgba(25, 25, 25, 0.045);
+  --dp-active: rgba(25, 25, 25, 0.08);
+  --dp-border: rgba(25, 25, 25, 0.08);
+  --dp-border-strong: rgba(25, 25, 25, 0.16);
+  --dp-text: #1c1b18;
+  --dp-text-secondary: rgba(28, 27, 24, 0.68);
+  --dp-text-muted: rgba(28, 27, 24, 0.46);
+  --dp-shadow: 0 18px 44px rgba(24, 20, 15, 0.14);
+}
+
+/* ---------- Scoped Native Hiding (Middle List, Top-Left Icon, Intercepted Create Dialog) ---------- */
+
+html.dp-active [data-dp-hidden-scroll="true"] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.dp-active [data-dp-header-icon-hidden="true"] {
+  visibility: hidden !important;
+}
+
+html.dp-active [data-dp-intercepted-create="true"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+/* Keep native sidebar drag-resize handle interactive */
+html.dp-active [role="separator"][aria-label="Resize sidebar"] {
+  z-index: 30 !important;
+}
+
+/* ---------- Shell Root ---------- */
+
+#dp-shell-root,
+#dp-shell-root * {
+  box-sizing: border-box;
+  font-family: var(--dp-font);
+}
+
+#dp-shell-root[hidden] {
+  display: none !important;
+}
+
+/* ---------- Top-Left Chat Header Bot Icon Overlay ---------- */
+
+.dp-header-bot-icon {
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dp-header-bot-icon[hidden] {
+  display: none !important;
+}
+
+/* ---------- Middle Persona Roster Pane (below Claude's native menus at z-index 120) ---------- */
+
+.dp-roster-pane {
+  position: fixed;
+  z-index: 20;
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dp-roster-pane[hidden] {
+  display: none !important;
+}
+
+.dp-roster-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+/* ---------- Sections & Groups ---------- */
+
+.dp-group {
+  margin-bottom: 12px;
+}
+
+.dp-group--primary {
+  margin-bottom: 10px;
+}
+
+.dp-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 6px 4px;
+  min-height: 24px;
+}
+
+.dp-group-label,
+.dp-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dp-text-muted);
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+
+.dp-group-toggle {
+  cursor: pointer;
+  flex: 1;
+  text-align: left;
+  border-radius: 6px;
+  padding: 2px 2px;
+  transition: color 120ms ease;
+}
+
+.dp-group-toggle:hover {
+  color: var(--dp-text-secondary);
+}
+
+.dp-group-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-group-chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.dp-group--collapsed .dp-group-chevron {
+  transform: rotate(-90deg);
+}
+
+.dp-group-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dp-group-tools--hover {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.dp-group-head:hover .dp-group-tools--hover {
+  opacity: 1;
+}
+
+.dp-tiny-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--dp-text-muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.dp-tiny-btn:hover {
+  background: var(--dp-hover);
+  color: var(--dp-text);
+}
+
+.dp-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* ---------- Agent Persona Rows (Clean, Flat, Native Claude Feel) ---------- */
+
+.dp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.dp-row:hover {
+  background: var(--dp-hover);
+}
+
+.dp-row--active,
+.dp-row--active:hover {
+  background: var(--dp-active);
+}
+
+.dp-row--primary {
+  padding: 7px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+html.dp-theme-light .dp-row--primary {
+  background: rgba(25, 25, 25, 0.035);
+}
+
+.dp-row--primary:hover {
+  background: var(--dp-hover);
+}
+
+.dp-row--primary.dp-row--active {
+  background: var(--dp-active);
+}
+
+.dp-row-avatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dp-row-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.dp-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dp-row-name {
+  font-size: 13.5px;
+  font-weight: 480;
+  letter-spacing: -0.008em;
+  color: var(--dp-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-row--primary .dp-row-name,
+.dp-row--active .dp-row-name {
+  color: var(--dp-text);
+  font-weight: 540;
+}
+
+.dp-row-sub {
+  font-size: 11.5px;
+  color: var(--dp-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.5px;
+}
+
+.dp-tiny-lock {
+  color: var(--dp-text-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.dp-unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dp-clay);
+  flex-shrink: 0;
+}
+
+.dp-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+.dp-row:hover .dp-row-actions,
+.dp-row--active .dp-row-actions {
+  opacity: 1;
+}
+
+.dp-row-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--dp-text-muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.dp-row-btn:hover {
+  background: var(--dp-elevated);
+  color: var(--dp-text);
+}
+
+.dp-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--dp-text-muted);
+}
+
+/* ---------- Flat Living Avatars (Zero Gradients, Animated Silhouettes + Eyes) ---------- */
+
+.dp-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.dp-avatar svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Whole-body organic idle float, subtle tilt & micro squash-stretch (staggered per bot) */
+.dp-avatar--grokbot:not(.dp-avatar--static) .dp-bot-body {
+  transform-origin: 24px 26px;
+  animation: dp-bot-idle 4.4s ease-in-out var(--dp-anim-delay, 0s) infinite;
+}
+
+.dp-avatar--grokbot:not(.dp-avatar--static) .dp-eye-group {
+  transform-origin: 24px 23.5px;
+  animation: dp-blink 5.4s ease-in-out var(--dp-anim-delay, 0s) infinite;
+}
+
+.dp-avatar--grokbot:not(.dp-avatar--static) .dp-eye-glance {
+  animation: dp-eye-glance 7.2s ease-in-out var(--dp-anim-delay, 0s) infinite;
+}
+
+/* Lively hover perk-up wiggle on sidebar rows */
+.dp-row:hover .dp-avatar--grokbot:not(.dp-avatar--static) .dp-bot-body {
+  animation: dp-bot-perk 560ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Active working bounce */
+.dp-avatar--grokbot.dp-avatar--working .dp-bot-body {
+  animation: dp-bot-working 1.15s ease-in-out infinite;
+}
+
+/* Big Hero Bot inside Create / Customize modal: spring pop-in + playful float */
+.dp-avatar--hero svg {
+  animation: dp-hero-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dp-avatar--grokbot.dp-avatar--hero .dp-bot-body {
+  animation: dp-hero-float 3.6s ease-in-out infinite;
+}
+
+/* Living Dots (smooth organic breathing + gentle ring pulse) */
+.dp-avatar--dot:not(.dp-avatar--static) .dp-dot-halo {
+  transform-origin: 24px 24px;
+  animation: dp-orb-halo 3.8s ease-in-out var(--dp-anim-delay, 0s) infinite;
+}
+
+.dp-avatar--dot:not(.dp-avatar--static) .dp-dot-core {
+  transform-origin: 24px 24px;
+  animation: dp-orb-core 3.8s ease-in-out var(--dp-anim-delay, 0s) infinite;
+}
+
+.dp-avatar--dot:not(.dp-avatar--static) .dp-dot-ring {
+  transform-origin: 24px 24px;
+  animation: dp-orb-ring 4.2s ease-in-out var(--dp-anim-delay, 0s) infinite;
+}
+
+.dp-row:hover .dp-avatar--dot:not(.dp-avatar--static) svg {
+  transform: scale(1.1);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dp-avatar--dot.dp-avatar--working .dp-dot-halo,
+.dp-avatar--dot.dp-avatar--working .dp-dot-core,
+.dp-avatar--dot.dp-avatar--working .dp-dot-ring {
+  animation-duration: 1.15s;
+}
+
+.dp-avatar--emblem {
+  font-weight: 650;
+  font-size: 12px;
+}
+
+.dp-avatar--image {
+  overflow: hidden;
+  border: 1px solid var(--dp-border-strong);
+}
+
+.dp-avatar--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@keyframes dp-bot-idle {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg) scale(1, 1);
+  }
+  25% {
+    transform: translateY(-1.5px) rotate(-3deg) scale(0.98, 1.03);
+  }
+  50% {
+    transform: translateY(0.4px) rotate(0.5deg) scale(1.03, 0.97);
+  }
+  75% {
+    transform: translateY(-1.3px) rotate(3deg) scale(0.99, 1.02);
+  }
+}
+
+@keyframes dp-bot-perk {
+  0% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  35% { transform: translateY(-3px) rotate(-7deg) scale(1.06, 1.08); }
+  70% { transform: translateY(0.5px) rotate(4deg) scale(1.04, 0.96); }
+  100% { transform: translateY(-1px) rotate(0deg) scale(1.05, 1.05); }
+}
+
+@keyframes dp-bot-working {
+  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1.04, 0.96); }
+  50% { transform: translateY(-3px) rotate(3deg) scale(0.96, 1.06); }
+}
+
+@keyframes dp-hero-pop {
+  0% { transform: scale(0.72) rotate(-8deg); }
+  65% { transform: scale(1.08) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes dp-hero-float {
+  0%, 100% { transform: translateY(0) rotate(-1.8deg) scale(1, 1); }
+  50% { transform: translateY(-3.5px) rotate(1.8deg) scale(1.02, 0.99); }
+}
+
+@keyframes dp-blink {
+  0%, 44%, 50%, 100% { transform: scaleY(1); }
+  47% { transform: scaleY(0.1); }
+}
+
+@keyframes dp-eye-glance {
+  0%, 30%, 62%, 100% { transform: translateX(0); }
+  38%, 48% { transform: translateX(1.6px); }
+  72%, 82% { transform: translateX(-1.6px); }
+}
+
+@keyframes dp-orb-halo {
+  0%, 100% { transform: scale(0.92); opacity: 0.58; }
+  50% { transform: scale(1.09); opacity: 1; }
+}
+
+@keyframes dp-orb-core {
+  0%, 100% { transform: scale(0.94); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes dp-orb-ring {
+  0%, 100% { transform: scale(0.96); }
+  50% { transform: scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-avatar *,
+  .dp-avatar svg {
+    animation: none !important;
+  }
+}
+
+/* ---------- Visual "Create new Bot" / "Customize Bot" Modal ---------- */
+
+.dp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.56);
+}
+
+.dp-modal-backdrop[hidden],
+.dp-bot-modal[hidden],
+.dp-modal[hidden] {
+  display: none !important;
+}
+
+.dp-bot-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 220;
+  width: 392px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border-strong);
+  border-radius: 26px;
+  box-shadow: var(--dp-shadow);
+  color: var(--dp-text);
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dp-bot-top {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+}
+
+.dp-circle-close {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--dp-border);
+  background: var(--dp-elevated);
+  color: var(--dp-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.dp-circle-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.dp-bot-heading {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--dp-text);
+}
+
+.dp-bot-top-spacer {
+  width: 34px;
+  height: 34px;
+}
+
+.dp-bot-pin-btn {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--dp-border);
+  background: transparent;
+  color: var(--dp-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  justify-self: end;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.dp-bot-pin-btn:hover {
+  background: var(--dp-elevated);
+  color: var(--dp-text);
+}
+
+.dp-bot-pin-btn--active {
+  background: var(--dp-elevated);
+  border-color: var(--dp-border-strong);
+  color: var(--dp-clay);
+}
+
+.dp-bot-hero {
+  margin: 18px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 98px;
+}
+
+.dp-bot-inputs {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.dp-bot-name-input {
+  width: 100%;
+  height: 46px;
+  border-radius: 14px;
+  border: 1px solid var(--dp-border-strong);
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  font-size: 16px;
+  font-weight: 500;
+  text-align: center;
+  padding: 0 16px;
+  outline: none;
+  transition: border-color 130ms ease;
+}
+
+.dp-bot-name-input::placeholder {
+  color: var(--dp-text-muted);
+  font-weight: 450;
+}
+
+.dp-bot-name-input:focus {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+html.dp-theme-light .dp-bot-name-input:focus {
+  border-color: rgba(28, 27, 24, 0.35);
+}
+
+.dp-bot-role-input {
+  width: 100%;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--dp-border);
+  background: transparent;
+  color: var(--dp-text-secondary);
+  font-size: 12.5px;
+  text-align: center;
+  padding: 0 12px;
+  outline: none;
+}
+
+.dp-bot-role-input::placeholder {
+  color: var(--dp-text-muted);
+}
+
+.dp-bot-role-input:focus {
+  border-color: var(--dp-border-strong);
+  color: var(--dp-text);
+}
+
+.dp-bot-error {
+  font-size: 11.5px;
+  color: var(--dp-clay);
+  text-align: center;
+}
+
+.dp-bot-error[hidden] {
+  display: none !important;
+}
+
+/* Visual 3×5 mini-preview shape grid */
+.dp-shape-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 50px);
+  justify-content: center;
+  gap: 8px 10px;
+  margin-bottom: 20px;
+}
+
+.dp-shape-tile {
+  appearance: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  border: 2px solid transparent;
+  background: transparent;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.dp-shape-tile:hover {
+  background: var(--dp-hover);
+  transform: scale(1.06);
+}
+
+.dp-shape-tile--active {
+  border-color: var(--dp-text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+html.dp-theme-light .dp-shape-tile--active {
+  background: rgba(25, 25, 25, 0.06);
+}
+
+.dp-shape-tile-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 140ms ease;
+}
+
+.dp-shape-tile--active .dp-shape-tile-inner,
+.dp-shape-tile:hover .dp-shape-tile-inner {
+  transform: rotate(0deg) !important;
+}
+
+/* Claude's exact 2×5 circular color swatches */
+.dp-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 30px);
+  justify-content: center;
+  gap: 14px 20px;
+}
+
+.dp-swatches--bot {
+  margin-bottom: 22px;
+}
+
+.dp-swatch {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.dp-swatch:hover {
+  transform: scale(1.1);
+}
+
+.dp-swatch--active {
+  box-shadow: 0 0 0 2.5px var(--dp-surface), 0 0 0 4.5px var(--dp-text-secondary);
+}
+
+.dp-bot-footer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dp-bot-submit {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: default;
+  transition: background 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.dp-bot-submit--ready {
+  background: var(--dp-text);
+  color: var(--dp-bg);
+  cursor: pointer;
+}
+
+.dp-bot-submit--ready:hover {
+  opacity: 0.92;
+}
+
+.dp-bot-reset-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--dp-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.dp-bot-reset-link:hover {
+  color: var(--dp-text-secondary);
+}
+
+/* ---------- Settings & Quick Switcher Modals ---------- */
+
+.dp-studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-studio-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dp-studio-sub {
+  font-size: 12px;
+  color: var(--dp-text-muted);
+  margin-top: 2px;
+}
+
+.dp-settings-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.dp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dp-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dp-text-muted);
+}
+
+.dp-input {
+  width: 100%;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--dp-border);
+  background: var(--dp-bg);
+  color: var(--dp-text);
+  padding: 0 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.dp-input:focus {
+  border-color: var(--dp-border-strong);
+}
+
+.dp-seg-control {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--dp-bg);
+  border: 1px solid var(--dp-border);
+}
+
+.dp-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--dp-text-muted);
+  height: 27px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dp-seg-btn--active {
+  background: var(--dp-elevated);
+  color: var(--dp-text);
+}
+
+.dp-btn {
+  appearance: none;
+  border: 1px solid var(--dp-border);
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.dp-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dp-btn--primary {
+  background: var(--dp-text);
+  border-color: transparent;
+  color: var(--dp-bg);
+}
+
+.dp-btn--primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.dp-btn--ghost {
+  background: var(--dp-elevated);
+  border-color: transparent;
+  color: var(--dp-text-secondary);
+}
+
+.dp-btn--ghost:hover {
+  color: var(--dp-text);
+}
+
+.dp-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 220;
+  background: var(--dp-surface);
+  border: 1px solid var(--dp-border-strong);
+  border-radius: 16px;
+  box-shadow: var(--dp-shadow);
+  color: var(--dp-text);
+  overflow: hidden;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+.dp-modal--quick,
+.dp-modal--settings {
+  width: 440px;
+  max-width: calc(100vw - 24px);
+}
+
+.dp-quick-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--dp-border);
+  color: var(--dp-text-muted);
+}
+
+.dp-quick-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--dp-text);
+  font-size: 14px;
+  outline: none;
+}
+
+.dp-kbd {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dp-text-muted);
+  border: 1px solid var(--dp-border);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.dp-quick-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dp-quick-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--dp-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dp-quick-item:hover,
+.dp-quick-item--selected {
+  background: var(--dp-active);
+}
+
+.dp-quick-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dp-quick-name {
+  font-size: 13.5px;
+  font-weight: 520;
+}
+
+.dp-quick-sub {
+  font-size: 11.5px;
+  color: var(--dp-text-muted);
+}
+
+.dp-quick-current {
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--dp-clay);
+}
+
+.dp-cloud-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--dp-bg);
+  border: 1px solid var(--dp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.dp-cloud-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dp-toggle-title {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.dp-toggle-desc {
+  font-size: 11.5px;
+  color: var(--dp-text-muted);
+  margin-top: 2px;
+}
+
+.dp-cloud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dp-cloud-status {
+  font-size: 11.5px;
+  color: var(--dp-text-muted);
+}
+
+/* ---------- Floating Restore Pill (ONLY when Personas is toggled OFF; sits above Account bar) ---------- */
+
+#dp-floating-restore {
+  position: fixed;
+  left: 12px;
+  bottom: 66px;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--dp-border-strong);
+  background: var(--dp-surface);
+  color: var(--dp-text);
+  font-family: var(--dp-font);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#dp-floating-restore:hover {
+  background: var(--dp-elevated);
+}
+
+#dp-floating-restore[hidden],
+html.dp-active #dp-floating-restore {
+  display: none !important;
+}
+
+.dp-restore-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dp-clay);
+}
