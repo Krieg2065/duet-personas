@@ -213,16 +213,31 @@
   function extractNativeChannelColor(linkEl) {
     if (!linkEl) return null;
     try {
-      const svg = linkEl.querySelector('svg');
-      if (!svg) return null;
+      const svg =
+        linkEl.querySelector('svg[data-part="channel-pictogram"]') ||
+        Array.from(linkEl.querySelectorAll('svg')).find((s) => !s.closest('[data-dp-injected="true"]'));
+      if (!svg) return linkEl.getAttribute('data-dp-native-color') || null;
       const shape = svg.querySelector('path, circle, rect, polygon, line') || svg;
       const cs = getComputedStyle(shape);
-      if (cs.fill && cs.fill !== 'none' && cs.fill !== 'rgba(0, 0, 0, 0)') return cs.fill;
-      if (cs.stroke && cs.stroke !== 'none' && cs.stroke !== 'rgba(0, 0, 0, 0)') return cs.stroke;
-      return getComputedStyle(svg).color || null;
+      let color = null;
+      if (cs.fill && cs.fill !== 'none' && cs.fill !== 'rgba(0, 0, 0, 0)') color = cs.fill;
+      else if (cs.stroke && cs.stroke !== 'none' && cs.stroke !== 'rgba(0, 0, 0, 0)') color = cs.stroke;
+      else color = getComputedStyle(svg).color || null;
+      if (color) linkEl.setAttribute('data-dp-native-color', color);
+      return color || linkEl.getAttribute('data-dp-native-color') || null;
     } catch (_) {
-      return null;
+      return linkEl.getAttribute('data-dp-native-color') || null;
     }
+  }
+
+  function getNativeAnchorText(el) {
+    if (!el) return '';
+    const parts = [];
+    for (const child of Array.from(el.childNodes)) {
+      if (child.nodeType === 1 && child.getAttribute('data-dp-injected') === 'true') continue;
+      parts.push(child.textContent || '');
+    }
+    return stripPua(parts.join(' '));
   }
 
   function discoverChannels(doc) {
@@ -238,9 +253,10 @@
     if (scope) {
       const nodes = scope.querySelectorAll('h3, a[href^="/duet"]');
       for (const el of nodes) {
+        if (el.closest('[data-dp-injected="true"]')) continue;
         if (el.tagName === 'H3') {
           const groupTitle = stripPua(el.textContent).replace(/,\s*\d+\s*channels?$/i, '').trim();
-          if (groupTitle) {
+          if (groupTitle && !/^sessions$/i.test(groupTitle)) {
             currentGroup = groupTitle;
             const headerRow = el.parentElement;
             if (headerRow) {
@@ -262,7 +278,8 @@
         if (!id || seen.has(id)) continue;
 
         const ariaLabel = stripPua(el.getAttribute('aria-label') || '');
-        const rawText = stripPua(el.textContent || '');
+        const tooltipEl = el.querySelector('[data-cds="OverflowTooltip"]');
+        const rawText = getNativeAnchorText(el);
         const isPrimary = id === 'everything';
 
         let rawName = '';
@@ -271,6 +288,9 @@
             .replace(/,\s*unread$/i, '')
             .replace(/\s+channel$/i, '')
             .trim();
+        }
+        if (!rawName && tooltipEl) {
+          rawName = stripPua(tooltipEl.textContent || '');
         }
         if (!rawName) {
           rawName = rawText.replace(/Trusted devices only/i, '').trim();

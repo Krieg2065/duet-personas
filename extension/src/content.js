@@ -285,8 +285,6 @@
 
   function syncGeometry() {
     if (!state.enabled || !Bridge.isDuetRoute()) return;
-    const rect = Bridge.getScrollPaneRect(document);
-    shell.updatePaneGeometry(rect);
 
     const headerTarget = Bridge.findChatHeaderIconTarget(document);
     if (headerTarget && headerTarget.iconEl) {
@@ -336,46 +334,10 @@
 
     reconcilePendingCreatedBot();
 
-    // Inject optimistic channel row immediately after clicking Create so UX feels 0ms instant
-    let displayChannels = channels;
-    let effectivePersonas = state.personas;
-    if (pendingCreatedBot) {
-      const pending = pendingCreatedBot;
-      const optChannel = {
-        id: pending.tempId,
-        href: '',
-        rawName: pending.draft.name,
-        group: null,
-        isPrimary: false,
-        isActive: false,
-        trustedOnly: false,
-        hasUnread: false,
-        nativeColor: null,
-        element: null,
-        moreButton: null
-      };
-      const primaryIdx = channels.findIndex((c) => c.isPrimary);
-      displayChannels = channels.slice();
-      displayChannels.splice(primaryIdx >= 0 ? primaryIdx + 1 : 0, 0, optChannel);
-      effectivePersonas = {
-        ...state.personas,
-        [pending.tempId]: {
-          ...pending.draft,
-          role: 'Creating…'
-        }
-      };
-    }
-
+    // Never hide Claude's native scroll container — in-place enhancement preserves
+    // native drag-and-drop, Sessions section, blue unread dots, and Hide/Show sidebar!
+    clearScrollMarker();
     const scrollEl = Bridge.findScrollContainer(document);
-    if (state.enabled && scrollEl) {
-      if (markedScrollEl && markedScrollEl !== scrollEl) {
-        markedScrollEl.removeAttribute('data-dp-hidden-scroll');
-      }
-      scrollEl.setAttribute('data-dp-hidden-scroll', 'true');
-      markedScrollEl = scrollEl;
-    } else {
-      clearScrollMarker();
-    }
 
     const activeChannel = channels.find((c) => c.isActive) || channels[0] || {
       id: Bridge.getActiveChannelIdFromLocation(),
@@ -384,7 +346,6 @@
       isActive: true
     };
     const activePersona = Engine.mergePersona(activeChannel, state.personas[activeChannel.id]);
-    const paneRect = Bridge.getScrollPaneRect(document);
     const resolvedTheme = state.theme === 'auto' ? Bridge.detectNativeColorScheme() : state.theme;
 
     const headerTarget = state.enabled ? Bridge.findChatHeaderIconTarget(document) : null;
@@ -404,13 +365,13 @@
     rootEl.classList.toggle('dp-theme-light', resolvedTheme === 'light');
 
     shell.render({
-      state: effectivePersonas === state.personas ? state : { ...state, personas: effectivePersonas },
-      channels: displayChannels,
+      state,
+      channels,
+      pendingBot: pendingCreatedBot,
       groupActions,
       actions,
       activeChannel,
       activePersona,
-      paneRect,
       headerIconRect: headerTarget ? headerTarget.rect : null,
       isWorking
     });
@@ -466,7 +427,15 @@
       for (const m of mutations) {
         const target = m.target;
         if (!target || !target.closest) continue;
-        if (target.closest('#dp-shell-root, #dp-floating-restore')) continue;
+        if (target.closest('#dp-shell-root, #dp-floating-restore, [data-dp-injected="true"]')) continue;
+
+        // Ignore childList mutations that ONLY added/removed our own injected nodes
+        if (m.type === 'childList') {
+          const allOwn =
+            Array.from(m.addedNodes).every((n) => n.nodeType === 1 && n.getAttribute('data-dp-injected') === 'true') &&
+            Array.from(m.removedNodes).every((n) => n.nodeType === 1 && n.getAttribute('data-dp-injected') === 'true');
+          if (allOwn) continue;
+        }
 
         if (target === navParent || target === nav || (navParent && target === navParent.parentElement)) {
           sawSidebarVisibilityToggle = true;

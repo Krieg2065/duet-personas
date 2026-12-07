@@ -57,10 +57,6 @@
         this.root.id = 'dp-shell-root';
         this.root.setAttribute('data-dp-ui', 'true');
         this.root.innerHTML = `
-          <div class="dp-roster-pane" data-slot="roster-pane" aria-label="Agent Personas">
-            <div class="dp-roster-scroll" data-slot="roster"></div>
-          </div>
-
           <div class="dp-header-bot-icon" data-slot="header-bot-icon" aria-hidden="true" hidden></div>
 
           <div class="dp-modal-backdrop" data-slot="bot-backdrop" hidden></div>
@@ -84,9 +80,52 @@
         });
         document.body.appendChild(this.floatingToggle);
       }
+
+      if (!this._inlinePointerHandler) {
+        this._inlinePointerHandler = (e) => {
+          const btn = e.target && e.target.closest && e.target.closest('[data-dp-inline-action]');
+          if (btn) {
+            // Prevent Claude's native drag-and-drop from hijacking clicks on our inline buttons
+            e.stopPropagation();
+          }
+        };
+        document.addEventListener('pointerdown', this._inlinePointerHandler, true);
+        document.addEventListener('mousedown', this._inlinePointerHandler, true);
+      }
+
+      if (!this._inlineClickHandler) {
+        this._inlineClickHandler = (e) => {
+          const btn = e.target && e.target.closest && e.target.closest('[data-dp-inline-action]');
+          if (!btn) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const action = btn.getAttribute('data-dp-inline-action');
+          const channelId = btn.getAttribute('data-channel-id');
+          if (action === 'edit-persona' && channelId) {
+            this.openEditBotModal(channelId);
+          } else if (action === 'open-settings') {
+            this.openSettings();
+          } else if (action === 'toggle-enabled') {
+            this.callbacks.onToggleEnabled && this.callbacks.onToggleEnabled(false);
+          } else if (action === 'restore-enabled') {
+            this.callbacks.onToggleEnabled && this.callbacks.onToggleEnabled(true);
+          }
+        };
+        document.addEventListener('click', this._inlineClickHandler, true);
+      }
     }
 
     unmount() {
+      this.cleanupNativeSidebar(true);
+      if (this._inlinePointerHandler) {
+        document.removeEventListener('pointerdown', this._inlinePointerHandler, true);
+        document.removeEventListener('mousedown', this._inlinePointerHandler, true);
+        this._inlinePointerHandler = null;
+      }
+      if (this._inlineClickHandler) {
+        document.removeEventListener('click', this._inlineClickHandler, true);
+        this._inlineClickHandler = null;
+      }
       if (this.root && this.root.parentNode) this.root.remove();
       if (this.floatingToggle && this.floatingToggle.parentNode) this.floatingToggle.remove();
       this.root = null;
@@ -98,20 +137,36 @@
       this.botDraft = null;
     }
 
-    updatePaneGeometry(rect) {
-      if (!this.root) return;
-      const pane = this.root.querySelector('[data-slot="roster-pane"]');
-      if (!pane) return;
-      if (!rect || !rect.visible) {
-        pane.hidden = true;
+    cleanupNativeSidebar(removeRestore) {
+      const injected = document.querySelectorAll('[data-dp-injected="true"]');
+      for (const node of injected) {
+        if (!removeRestore && node.classList.contains('dp-inline-restore')) continue;
+        node.remove();
+      }
+      const attrs = ['data-dp-native-hidden', 'data-dp-enhanced-row', 'data-dp-enhanced-link', 'data-dp-channel-id'];
+      for (const attr of attrs) {
+        const els = document.querySelectorAll(`[${attr}]`);
+        for (const el of els) el.removeAttribute(attr);
+      }
+    }
+
+    mountInlineRestoreButton() {
+      const headerLine = document.querySelector('nav[aria-label="Channels"] [data-part="rail-channels-line"]');
+      if (!headerLine) {
+        if (this.floatingToggle) this.floatingToggle.hidden = false;
         return;
       }
-      pane.hidden = false;
-      pane.style.top = `${rect.top}px`;
-      pane.style.left = `${rect.left}px`;
-      pane.style.width = `${rect.width}px`;
-      pane.style.height = `${rect.height}px`;
-      this.root.style.setProperty('--dp-rail-width', `${rect.left + rect.width}px`);
+      if (this.floatingToggle) this.floatingToggle.hidden = true;
+      if (!headerLine.querySelector('.dp-inline-restore')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dp-inline-restore';
+        btn.setAttribute('data-dp-injected', 'true');
+        btn.setAttribute('data-dp-inline-action', 'restore-enabled');
+        btn.title = 'Turn Duet Personas back on (Alt+P)';
+        btn.innerHTML = `<span class="dp-restore-dot"></span><span>Personas</span>`;
+        headerLine.appendChild(btn);
+      }
     }
 
     updateHeaderBotIcon(targetRect, persona, isWorking) {
@@ -324,164 +379,215 @@
       this.lastData = data;
 
       const enabled = Boolean(data.state && data.state.enabled);
-      this.root.hidden = !enabled;
-      this.floatingToggle.hidden = enabled;
-      if (!enabled) return;
+      if (!enabled) {
+        this.root.hidden = true;
+        this.cleanupNativeSidebar(false);
+        this.mountInlineRestoreButton();
+        return;
+      }
 
-      this.updatePaneGeometry(data.paneRect);
+      // Remove inline restore pill if present
+      const restoreBtn = document.querySelector('.dp-inline-restore[data-dp-injected="true"]');
+      if (restoreBtn) restoreBtn.remove();
+
+      this.root.hidden = false;
+      this.floatingToggle.hidden = true;
+
       this.updateHeaderBotIcon(data.headerIconRect, data.activePersona, data.isWorking);
-      this.renderRoster(data);
+      this.enhanceNativeSidebar(data);
 
       if (this.settingsOpen) this.renderSettingsModal();
     }
 
-    renderRoster(data) {
-      const container = this.root.querySelector('[data-slot="roster"]');
-      if (!container) return;
+    enhanceNativeSidebar(data) {
+      const nav = document.querySelector('nav[aria-label="Channels"]');
+      if (!nav) return;
 
-      const allItems = data.channels.map((ch) => ({
-        channel: ch,
-        persona: Engine.mergePersona(ch, data.state.personas[ch.id])
-      }));
-
-      const rosterSig = JSON.stringify([
-        data.isWorking,
-        Array.from(this.collapsedGroups).sort(),
-        allItems.map(({ channel, persona }) => [
-          channel.id,
-          channel.rawName,
-          channel.group,
-          channel.isActive,
-          channel.hasUnread,
-          channel.trustedOnly,
-          channel.nativeColor,
-          Boolean(channel.moreButton),
-          persona.name,
-          persona.role,
-          persona.style,
-          persona.color,
-          persona.shape,
-          persona.variant,
-          persona.expression,
-          persona.emblem,
-          persona.imageUrl,
-          persona.pinned
-        ])
-      ]);
-      if (rosterSig === this.lastRosterSig) return;
-      this.lastRosterSig = rosterSig;
-
-      const primary = allItems.find(({ channel }) => channel.isPrimary);
-      const rest = allItems.filter(({ channel }) => !channel.isPrimary);
-      const pinned = rest.filter(({ persona }) => persona.pinned);
-      const ungrouped = rest.filter(({ channel, persona }) => !persona.pinned && !channel.group);
-
-      const groupMap = new Map();
-      for (const item of rest) {
-        if (item.persona.pinned || !item.channel.group) continue;
-        if (!groupMap.has(item.channel.group)) groupMap.set(item.channel.group, []);
-        groupMap.get(item.channel.group).push(item);
+      // 1. Enhance the "Channels" section header line (keep native Search, +, Filter intact!)
+      const headerLine = nav.querySelector('[data-part="rail-channels-line"]');
+      if (headerLine) {
+        const nativeHeading = Array.from(headerLine.children).find(
+          (c) => c.tagName === 'SPAN' && c.getAttribute('data-dp-injected') !== 'true' && !c.querySelector('button')
+        );
+        if (nativeHeading && nativeHeading.getAttribute('data-dp-native-hidden') !== 'true') {
+          nativeHeading.setAttribute('data-dp-native-hidden', 'true');
+        }
+        if (!headerLine.querySelector('.dp-inline-heading')) {
+          const heading = document.createElement('span');
+          heading.className = 'dp-inline-heading';
+          heading.setAttribute('data-dp-injected', 'true');
+          heading.textContent = 'Agents';
+          headerLine.appendChild(heading);
+        }
+        if (!headerLine.querySelector('.dp-inline-tools')) {
+          const tools = document.createElement('span');
+          tools.className = 'dp-inline-tools';
+          tools.setAttribute('data-dp-injected', 'true');
+          tools.innerHTML = `
+            <button type="button" class="dp-inline-tool-btn" data-dp-inline-action="open-settings" title="Settings & Cloud Sync">${ICONS.cloud}</button>
+            <button type="button" class="dp-inline-tool-btn" data-dp-inline-action="toggle-enabled" title="Switch to native icons (Alt+P)">${ICONS.eye}</button>
+          `;
+          headerLine.appendChild(tools);
+        }
       }
 
-      const renderRow = ({ channel, persona }, isPrimaryRow) => {
+      // 2. Enhance each real native channel / orchestrator row in-place (preserving drag-and-drop, blue unread dots & Sessions!)
+      for (const channel of data.channels) {
+        if (!channel.element || !document.contains(channel.element)) continue;
+        if (channel.id && channel.id.startsWith('__dp_pending_')) continue;
+
+        const persona = Engine.mergePersona(channel, data.state.personas[channel.id]);
         const status = channel.isActive && data.isWorking ? 'working' : 'idle';
-        const activeClass = channel.isActive ? ' dp-row--active' : '';
-        const primaryClass = isPrimaryRow ? ' dp-row--primary' : '';
-        return `
-          <div class="dp-row${activeClass}${primaryClass}"
-               role="button"
-               tabindex="0"
-               data-action="select-channel"
-               data-channel-id="${Engine.escapeHtml(channel.id)}">
-            <div class="dp-row-avatar">
-              ${Engine.renderAvatarHtml(persona, { size: isPrimaryRow ? 30 : 26, status })}
-            </div>
-            <div class="dp-row-copy">
-              <div class="dp-row-title-line">
-                <span class="dp-row-name">${Engine.escapeHtml(persona.name)}</span>
-                ${channel.trustedOnly ? `<span class="dp-tiny-lock" title="Trusted devices only">${ICONS.lock}</span>` : ''}
-                ${channel.hasUnread ? `<span class="dp-unread-dot"></span>` : ''}
-              </div>
-              ${persona.role ? `<div class="dp-row-sub">${Engine.escapeHtml(persona.role)}</div>` : ''}
-            </div>
-            <div class="dp-row-actions">
-              <button type="button"
-                      class="dp-row-btn"
-                      data-action="edit-persona"
-                      data-channel-id="${Engine.escapeHtml(channel.id)}"
-                      title="Customize ${Engine.escapeHtml(persona.name)}">
-                ${ICONS.sliders}
-              </button>
-              ${
-                channel.moreButton
-                  ? `<button type="button"
-                             class="dp-row-btn"
-                             data-action="native-channel-more"
-                             data-channel-id="${Engine.escapeHtml(channel.id)}"
-                             title="Channel options">
-                       ${ICONS.more}
-                     </button>`
-                  : ''
-              }
-            </div>
-          </div>`;
+        const link = channel.element;
+        const li = link.closest('li');
+        const kind = channel.isPrimary ? 'primary' : 'agent';
+
+        if (li) {
+          if (li.getAttribute('data-dp-enhanced-row') !== kind) {
+            li.setAttribute('data-dp-enhanced-row', kind);
+          }
+          if (li.getAttribute('data-dp-channel-id') !== channel.id) {
+            li.setAttribute('data-dp-channel-id', channel.id);
+          }
+        }
+        if (link.getAttribute('data-dp-enhanced-link') !== kind) {
+          link.setAttribute('data-dp-enhanced-link', kind);
+        }
+
+        // 2a. Swap icon inside native [data-part="channel-token"] (React-safe appendChild)
+        const tokenEl = link.querySelector('[data-part="channel-token"]');
+        if (tokenEl) {
+          let avatarSlot = tokenEl.querySelector('.dp-inline-avatar[data-dp-injected="true"]');
+          if (!avatarSlot) {
+            avatarSlot = document.createElement('span');
+            avatarSlot.className = `dp-inline-avatar${channel.isPrimary ? ' dp-inline-avatar--primary' : ''}`;
+            avatarSlot.setAttribute('data-dp-injected', 'true');
+            avatarSlot.setAttribute('aria-hidden', 'true');
+            tokenEl.appendChild(avatarSlot);
+          }
+          const avatarSig = JSON.stringify([
+            persona.id,
+            persona.style,
+            persona.shape,
+            persona.variant,
+            persona.expression,
+            persona.color,
+            persona.emblem,
+            persona.imageUrl,
+            status,
+            channel.isPrimary
+          ]);
+          if (avatarSlot.getAttribute('data-dp-sig') !== avatarSig) {
+            avatarSlot.setAttribute('data-dp-sig', avatarSig);
+            avatarSlot.innerHTML = Engine.renderAvatarHtml(persona, {
+              size: channel.isPrimary ? 28 : 24,
+              status
+            });
+          }
+        }
+
+        // 2b. Replace text visually via React-safe appendChild + CSS order (keeps native lock + blue unread dot intact!)
+        const tooltipEl = link.querySelector('[data-cds="OverflowTooltip"]');
+        let nativeLabelWrap = null;
+        if (tooltipEl) {
+          let cur = tooltipEl;
+          while (cur && cur.parentElement && cur.parentElement !== link) {
+            cur = cur.parentElement;
+          }
+          if (cur && cur.parentElement === link && cur.getAttribute('data-dp-injected') !== 'true') {
+            nativeLabelWrap = cur;
+          }
+        }
+        if (nativeLabelWrap && nativeLabelWrap.getAttribute('data-dp-native-hidden') !== 'true') {
+          nativeLabelWrap.setAttribute('data-dp-native-hidden', 'true');
+        }
+
+        let copySlot = link.querySelector('.dp-inline-copy[data-dp-injected="true"]');
+        if (!copySlot) {
+          copySlot = document.createElement('span');
+          copySlot.className = `dp-inline-copy${channel.isPrimary ? ' dp-inline-copy--primary' : ''}`;
+          copySlot.setAttribute('data-dp-injected', 'true');
+          link.appendChild(copySlot);
+        }
+        const copySig = JSON.stringify([persona.name, persona.role || '', Boolean(!channel.isPrimary && persona.pinned), channel.isPrimary]);
+        if (copySlot.getAttribute('data-dp-sig') !== copySig) {
+          copySlot.setAttribute('data-dp-sig', copySig);
+          copySlot.innerHTML = `
+            <span class="dp-inline-title-line">
+              <span class="dp-inline-name">${Engine.escapeHtml(persona.name)}</span>
+              ${!channel.isPrimary && persona.pinned ? `<span class="dp-inline-pin" aria-hidden="true">${ICONS.pin}</span>` : ''}
+            </span>
+            ${persona.role ? `<span class="dp-inline-sub">${Engine.escapeHtml(persona.role)}</span>` : ''}
+          `;
+        }
+
+        // 2c. Append hover Customize Bot button inside <li> beside Claude's native "..." button
+        if (li) {
+          let editBtn = li.querySelector('.dp-inline-edit-btn[data-dp-injected="true"]');
+          if (!editBtn) {
+            editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = `dp-inline-edit-btn${channel.isPrimary ? ' dp-inline-edit-btn--primary' : ''}`;
+            editBtn.setAttribute('data-dp-injected', 'true');
+            editBtn.setAttribute('data-dp-inline-action', 'edit-persona');
+            editBtn.innerHTML = ICONS.sliders;
+            li.appendChild(editBtn);
+          }
+          if (editBtn.getAttribute('data-channel-id') !== channel.id) {
+            editBtn.setAttribute('data-channel-id', channel.id);
+          }
+          const titleText = `Customize ${persona.name}`;
+          if (editBtn.title !== titleText) {
+            editBtn.title = titleText;
+            editBtn.setAttribute('aria-label', titleText);
+          }
+        }
+      }
+
+      // 3. Optimistic "Creating..." row while a brand-new Bot is finishing creation
+      this.syncPendingBotRow(nav, data.pendingBot);
+    }
+
+    syncPendingBotRow(nav, pendingBot) {
+      const existing = nav.querySelector('.dp-pending-row[data-dp-injected="true"]');
+      if (!pendingBot) {
+        if (existing) existing.remove();
+        return;
+      }
+      const list = nav.querySelector('ul[role="list"][aria-label="Channels"]') || nav.querySelector('[data-part="rail-rooms"] ul');
+      if (!list) return;
+
+      const persona = {
+        id: pendingBot.tempId,
+        name: pendingBot.draft.name || 'New Bot',
+        role: 'Creating…',
+        style: pendingBot.draft.style || 'grokbot',
+        shape: Engine.normalizeShape(pendingBot.draft.shape || 'hexagon'),
+        variant: pendingBot.draft.variant || 'aura',
+        expression: 'calm',
+        color: pendingBot.draft.color || 'amber'
       };
-
-      let html = '';
-
-      if (primary) {
-        html += `
-          <div class="dp-group dp-group--primary">
-            ${renderRow(primary, true)}
-          </div>`;
+      const sig = JSON.stringify(persona);
+      let row = existing;
+      if (!row || !list.contains(row)) {
+        if (row) row.remove();
+        row = document.createElement('li');
+        row.className = 'dp-pending-row';
+        row.setAttribute('data-dp-injected', 'true');
+        list.appendChild(row);
       }
-
-      if (pinned.length) {
-        html += `
-          <div class="dp-group">
-            <div class="dp-group-head">
-              <span class="dp-group-label">${ICONS.pin}<span>Pinned</span></span>
-            </div>
-            <div class="dp-group-list">${pinned.map((it) => renderRow(it, false)).join('')}</div>
-          </div>`;
-      }
-
-      html += `
-        <div class="dp-group">
-          <div class="dp-group-head">
-            <span class="dp-group-label"><span>Agents</span></span>
-            <div class="dp-group-tools">
-              <button type="button" class="dp-tiny-btn" data-action="new-agent" title="Create new Bot or group">${ICONS.plus}</button>
-              <button type="button" class="dp-tiny-btn" data-action="open-settings" title="Settings & Cloud Sync">${ICONS.cloud}</button>
-              <button type="button" class="dp-tiny-btn" data-action="toggle-enabled" title="Switch to native icons (Alt+P)">${ICONS.eye}</button>
-            </div>
+      if (row.getAttribute('data-dp-sig') !== sig) {
+        row.setAttribute('data-dp-sig', sig);
+        row.innerHTML = `
+          <div class="dp-pending-inner">
+            <span class="dp-inline-avatar">${Engine.renderAvatarHtml(persona, { size: 24, status: 'working' })}</span>
+            <span class="dp-inline-copy">
+              <span class="dp-inline-title-line"><span class="dp-inline-name">${Engine.escapeHtml(persona.name)}</span></span>
+              <span class="dp-inline-sub">Creating…</span>
+            </span>
           </div>
-          <div class="dp-group-list">${ungrouped.map((it) => renderRow(it, false)).join('')}</div>
-        </div>`;
-
-      for (const [groupName, items] of groupMap.entries()) {
-        const isCollapsed = this.collapsedGroups.has(groupName);
-        const hasAdd = Boolean(data.groupActions && data.groupActions[groupName] && data.groupActions[groupName].addButton);
-        html += `
-          <div class="dp-group ${isCollapsed ? 'dp-group--collapsed' : ''}">
-            <div class="dp-group-head">
-              <button type="button" class="dp-group-toggle" data-action="toggle-group" data-group="${Engine.escapeHtml(groupName)}">
-                <span class="dp-group-chevron">${ICONS.chevron}</span>
-                <span class="dp-group-name">${Engine.escapeHtml(groupName)}</span>
-              </button>
-              ${
-                hasAdd
-                  ? `<div class="dp-group-tools dp-group-tools--hover">
-                       <button type="button" class="dp-tiny-btn" data-action="new-in-group" data-group="${Engine.escapeHtml(groupName)}" title="New Bot in ${Engine.escapeHtml(groupName)}">${ICONS.plus}</button>
-                     </div>`
-                  : ''
-              }
-            </div>
-            ${isCollapsed ? '' : `<div class="dp-group-list">${items.map((it) => renderRow(it, false)).join('')}</div>`}
-          </div>`;
+        `;
       }
-
-      container.innerHTML = html;
     }
 
     /* ---------- Unified Visual "Create new Bot" / "Customize Bot" Modal ---------- */
