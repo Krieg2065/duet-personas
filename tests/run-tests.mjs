@@ -70,9 +70,11 @@ sandbox.globalThis = sandbox;
 
 loadScriptInSandbox('src/personas.js', sandbox);
 loadScriptInSandbox('src/storage.js', sandbox);
+loadScriptInSandbox('src/duet-bridge.js', sandbox);
 
 const Engine = sandbox.DuetPersonasEngine;
 const Storage = sandbox.DuetPersonasStorage;
+const Bridge = sandbox.DuetPersonasBridge;
 
 await test('persona engine uses Claude native 10-color palette and honors native channel icon colors', () => {
   assert.equal(Engine.PALETTES.length, 10);
@@ -203,6 +205,22 @@ await test('Cloudflare Worker handles health, auth rejection, PUT merge, and GET
   assert.equal(getRes.status, 200);
   const saved = await getRes.json();
   assert.equal(saved.personas.chan_demo_video.name, 'Cinema');
+});
+
+await test('DOM bridge handles /duet and /messages routes and filters out Tasks/Make pane links', () => {
+  assert.equal(Bridge.isDuetRoute('/duet'), true);
+  assert.equal(Bridge.isDuetRoute('/duet/chan_abc123'), true);
+  assert.equal(Bridge.isDuetRoute('/messages'), true);
+  assert.equal(Bridge.isDuetRoute('/messages/chan_abc123'), true);
+  assert.equal(Bridge.isDuetRoute('/messages/get-the-app'), false);
+  assert.equal(Bridge.isDuetRoute('/chats'), false);
+
+  assert.equal(Bridge.extractChannelIdFromHref('/duet'), 'everything');
+  assert.equal(Bridge.extractChannelIdFromHref('/messages'), 'everything');
+  assert.equal(Bridge.extractChannelIdFromHref('/duet/chan_demo123'), 'chan_demo123');
+  assert.equal(Bridge.extractChannelIdFromHref('/messages/chan_demo123'), 'chan_demo123');
+  assert.equal(Bridge.extractChannelIdFromHref('/duet?pane=tasks&full=on'), null);
+  assert.equal(Bridge.extractChannelIdFromHref('/duet?pane=pages&full=on'), null);
 });
 
 console.log(`\nAll ${passed} tests passed!`);

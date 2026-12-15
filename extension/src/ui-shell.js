@@ -13,6 +13,7 @@
   'use strict';
 
   const Engine = globalScope.DuetPersonasEngine;
+  const Bridge = globalScope.DuetPersonasBridge;
 
   const ICONS = {
     plus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
@@ -151,7 +152,8 @@
     }
 
     mountInlineRestoreButton() {
-      const headerLine = document.querySelector('nav[aria-label="Channels"] [data-part="rail-channels-line"]');
+      const nav = Bridge ? Bridge.findSidebarNav(document) : document.querySelector('nav[aria-label="Claude Duet"], nav[aria-label="Channels"]');
+      const headerLine = (nav || document).querySelector('[data-part="rail-channels-line"]');
       if (!headerLine) {
         if (this.floatingToggle) this.floatingToggle.hidden = false;
         return;
@@ -400,14 +402,19 @@
     }
 
     enhanceNativeSidebar(data) {
-      const nav = document.querySelector('nav[aria-label="Channels"]');
+      const nav = Bridge
+        ? Bridge.findSidebarNav(document)
+        : document.querySelector('nav[aria-label="Claude Duet"], nav[aria-label="Channels"]');
       if (!nav) return;
 
       // 1. Enhance the "Channels" section header line (keep native Search, +, Filter intact!)
       const headerLine = nav.querySelector('[data-part="rail-channels-line"]');
       if (headerLine) {
         const nativeHeading = Array.from(headerLine.children).find(
-          (c) => c.tagName === 'SPAN' && c.getAttribute('data-dp-injected') !== 'true' && !c.querySelector('button')
+          (c) =>
+            (c.tagName === 'H3' || c.tagName === 'H2' || c.tagName === 'SPAN') &&
+            c.getAttribute('data-dp-injected') !== 'true' &&
+            !c.querySelector('button')
         );
         if (nativeHeading && nativeHeading.getAttribute('data-dp-native-hidden') !== 'true') {
           nativeHeading.setAttribute('data-dp-native-hidden', 'true');

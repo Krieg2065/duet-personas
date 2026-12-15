@@ -18,17 +18,27 @@
 
   function isDuetRoute(pathname) {
     const path = pathname != null ? pathname : (globalScope.location && globalScope.location.pathname) || '';
-    return path === '/duet' || path.startsWith('/duet/');
+    if (path === '/duet' || path.startsWith('/duet/')) return true;
+    if (path === '/messages' || path === '/messages/' || path.startsWith('/messages/chan_')) return true;
+    return false;
   }
 
   function extractChannelIdFromHref(href) {
     if (!href) return null;
     try {
-      const path = href.startsWith('http') ? new URL(href).pathname : href;
-      if (path === '/duet' || path === '/duet/' || path === '/duet/everything') {
+      const url = new URL(href, 'https://claude.ai');
+      if (url.searchParams.has('pane')) return null;
+      const path = url.pathname;
+      if (
+        path === '/duet' ||
+        path === '/duet/' ||
+        path === '/duet/everything' ||
+        path === '/messages' ||
+        path === '/messages/'
+      ) {
         return 'everything';
       }
-      const match = path.match(/\/duet\/(chan_[A-Za-z0-9_-]+)/);
+      const match = path.match(/\/(?:duet|messages)\/(chan_[A-Za-z0-9_-]+)/);
       return match ? match[1] : null;
     } catch (_) {
       return null;
@@ -43,11 +53,16 @@
   function findSidebarNav(doc) {
     const root = doc || document;
     return (
+      root.querySelector('nav[aria-label="Claude Duet"]') ||
       root.querySelector('nav[aria-label="Channels"]') ||
+      root.querySelector('nav[aria-label*="Duet" i]') ||
       root.querySelector('nav[aria-label*="Channel" i]') ||
       (() => {
-        const sampleLink = root.querySelector('a[href^="/duet/chan_"]');
-        return sampleLink ? sampleLink.closest('nav, aside') : null;
+        const sample =
+          root.querySelector('[data-part="rail-channels-line"]') ||
+          root.querySelector('a[data-part="room-row"], a[data-part="agent-row"]') ||
+          root.querySelector('a[href^="/duet/chan_"], a[href^="/messages/chan_"]');
+        return sample ? sample.closest('nav, aside') : null;
       })()
     );
   }
@@ -57,7 +72,11 @@
     if (!nav) return null;
 
     for (const child of Array.from(nav.children)) {
-      if (child.querySelector('a[href^="/duet/chan_"]') || child.querySelector('li a[href="/duet"]')) {
+      if (
+        child.querySelector('a[data-part="room-row"], a[data-part="agent-row"]') ||
+        child.querySelector('a[href^="/duet/chan_"], a[href^="/messages/chan_"]') ||
+        child.querySelector('li a[href="/duet"], li a[href="/messages"]')
+      ) {
         return child;
       }
     }
@@ -119,8 +138,31 @@
     const navVisible = nav ? isElementActuallyVisible(nav) : false;
     const navRight = nav && navVisible ? nav.getBoundingClientRect().right : 0;
 
+    // 1. Direct semantic selector introduced in Claude Duet UI (button[data-details-door="door"])
+    const doorBtn = Array.from(root.querySelectorAll('button[data-details-door="door"]')).find(
+      (el) => (!nav || !nav.contains(el)) && !el.closest('#dp-shell-root') && isElementActuallyVisible(el)
+    );
+    if (doorBtn) {
+      const iconWrap =
+        doorBtn.querySelector('[data-details-door="icon"] [data-part="channel-token"]') ||
+        doorBtn.querySelector('[data-details-door="icon"]') ||
+        doorBtn.querySelector('svg[data-part="channel-pictogram"]') ||
+        doorBtn.querySelector('svg');
+      if (iconWrap) {
+        const rect = iconWrap.getBoundingClientRect();
+        if (rect.width >= 8 && rect.height >= 8) {
+          return {
+            button: doorBtn,
+            iconEl: iconWrap,
+            rect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+          };
+        }
+      }
+    }
+
+    // 2. Fallback positional scan for top-left active channel header button
     const buttons = Array.from(root.querySelectorAll('button')).filter((el) => {
-      if (el.closest('nav[aria-label="Channels"]') || el.closest('#dp-shell-root')) return false;
+      if ((nav && nav.contains(el)) || el.closest('#dp-shell-root')) return false;
       const aria = (el.getAttribute('aria-label') || '').toLowerCase();
       if (aria.includes('sidebar') || aria.includes('close') || aria.includes('search') || aria.includes('more')) return false;
       const r = el.getBoundingClientRect();
@@ -134,9 +176,9 @@
     const btn = buttons[0];
     if (!btn) return null;
 
-    const svg = btn.querySelector('svg');
+    const svg = btn.querySelector('svg[data-part="channel-pictogram"]') || btn.querySelector('svg');
     if (!svg) return null;
-    const iconWrap = svg.closest('span') || svg;
+    const iconWrap = svg.closest('[data-part="channel-token"]') || svg.closest('span') || svg;
     const rect = iconWrap.getBoundingClientRect();
     if (rect.width < 8 || rect.height < 8) return null;
 
@@ -178,7 +220,7 @@
         // Find backdrop/portal wrapper so hiding doesn't leave a double dark backdrop
         const backdrop =
           dlg.parentElement && dlg.parentElement !== document.body
-            ? dlg.parentElement.querySelector('[data-backdrop], [aria-hidden="true"]')
+            ? dlg.parentElement.querySelector('.cds-dialog-backdrop, [data-backdrop], [role="presentation"], [aria-hidden="true"]')
             : null;
         return {
           dialog: dlg,
@@ -217,11 +259,12 @@
         linkEl.querySelector('svg[data-part="channel-pictogram"]') ||
         Array.from(linkEl.querySelectorAll('svg')).find((s) => !s.closest('[data-dp-injected="true"]'));
       if (!svg) return linkEl.getAttribute('data-dp-native-color') || null;
-      const shape = svg.querySelector('path, circle, rect, polygon, line') || svg;
+      const strokeShape = svg.querySelector('g[stroke] path, path[stroke], g[stroke]');
+      const shape = strokeShape || svg.querySelector('path, circle, rect, polygon, line') || svg;
       const cs = getComputedStyle(shape);
       let color = null;
-      if (cs.fill && cs.fill !== 'none' && cs.fill !== 'rgba(0, 0, 0, 0)') color = cs.fill;
-      else if (cs.stroke && cs.stroke !== 'none' && cs.stroke !== 'rgba(0, 0, 0, 0)') color = cs.stroke;
+      if (cs.stroke && cs.stroke !== 'none' && cs.stroke !== 'rgba(0, 0, 0, 0)') color = cs.stroke;
+      else if (cs.fill && cs.fill !== 'none' && cs.fill !== 'rgba(0, 0, 0, 0)') color = cs.fill;
       else color = getComputedStyle(svg).color || null;
       if (color) linkEl.setAttribute('data-dp-native-color', color);
       return color || linkEl.getAttribute('data-dp-native-color') || null;
@@ -251,12 +294,15 @@
     let currentGroup = null;
 
     if (scope) {
-      const nodes = scope.querySelectorAll('h3, a[href^="/duet"]');
+      const nodes = scope.querySelectorAll('h3, h4, a[href^="/duet"], a[href^="/messages"]');
       for (const el of nodes) {
         if (el.closest('[data-dp-injected="true"]')) continue;
-        if (el.tagName === 'H3') {
-          const groupTitle = stripPua(el.textContent).replace(/,\s*\d+\s*channels?$/i, '').trim();
-          if (groupTitle && !/^sessions$/i.test(groupTitle)) {
+        if (el.tagName === 'H3' || el.tagName === 'H4') {
+          if (el.closest('[data-part="rail-channels-line"]')) continue;
+          const groupBtn = el.querySelector('[data-part="room-group-heading"]');
+          const rawGroupLabel = (groupBtn && groupBtn.getAttribute('aria-label')) || el.textContent || '';
+          const groupTitle = stripPua(rawGroupLabel).replace(/,\s*\d+\s*channels?$/i, '').trim();
+          if (groupTitle && !/^(sessions|channels|cookie settings)$/i.test(groupTitle)) {
             currentGroup = groupTitle;
             const headerRow = el.parentElement;
             if (headerRow) {
@@ -272,6 +318,7 @@
         }
 
         if (el.closest('h2')) continue;
+        if (el.getAttribute('data-part') === 'page-row') continue;
 
         const href = el.getAttribute('href') || '';
         const id = extractChannelIdFromHref(href);
@@ -299,7 +346,7 @@
 
         const trustedOnly = /trusted devices only/i.test(rawText);
         const hasUnread =
-          Boolean(el.querySelector('[data-unread="true"], [aria-label*="unread" i]')) ||
+          Boolean(el.querySelector('[data-part="new-dot"], [data-unread="true"], [aria-label*="unread" i]')) ||
           /\bunread\b/i.test(ariaLabel);
         const isActive = el.getAttribute('aria-current') === 'page' || id === activeFromUrl;
         const nativeColor = extractNativeChannelColor(el);
@@ -364,7 +411,8 @@
       return true;
     }
     if (channel && channel.href) {
-      const fresh = document.querySelector(`nav[aria-label="Channels"] a[href="${CSS.escape(channel.href)}"]`);
+      const nav = findSidebarNav(document);
+      const fresh = (nav || document).querySelector(`a[href="${CSS.escape(channel.href)}"]`);
       if (fresh) {
         fresh.click();
         return true;

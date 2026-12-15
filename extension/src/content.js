@@ -457,7 +457,7 @@
             }
           }
         }
-        if (target.closest('nav[aria-label="Channels"]') || target === document.body) {
+        if ((nav && nav.contains(target)) || target.closest('[data-details-door="door"]') || target === document.body) {
           sawNavOrHeaderChange = true;
         }
       }

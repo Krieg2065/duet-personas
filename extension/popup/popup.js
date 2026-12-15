@@ -13,7 +13,7 @@ async function refreshPopup() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   activeTab = tab || null;
 
-  if (!tab || !tab.url || !tab.url.startsWith('https://claude.ai/duet')) {
+  if (!tab || !tab.url || !(tab.url.startsWith('https://claude.ai/duet') || tab.url.startsWith('https://claude.ai/messages'))) {
     statusDot.classList.remove('pop-dot--on');
     statusText.textContent = 'Not on a Claude Duet tab';
     statusMeta.textContent = 'Open claude.ai/duet to see your personified agent roster.';
@@ -41,7 +41,7 @@ async function refreshPopup() {
 
 toggleEl.addEventListener('change', async () => {
   const enabled = toggleEl.checked;
-  if (activeTab && activeTab.url && activeTab.url.startsWith('https://claude.ai/duet')) {
+  if (activeTab && activeTab.url && (activeTab.url.startsWith('https://claude.ai/duet') || activeTab.url.startsWith('https://claude.ai/messages'))) {
     chrome.tabs.sendMessage(activeTab.id, { type: 'DUET_TOGGLE_UI', enabled }, () => refreshPopup());
   } else {
     const stored = await new Promise((r) => chrome.storage.sync.get(['duetPersonasState_v1'], r));
@@ -55,7 +55,7 @@ openBtn.addEventListener('click', () => {
 });
 
 settingsBtn.addEventListener('click', () => {
-  if (activeTab && activeTab.url && activeTab.url.startsWith('https://claude.ai/duet')) {
+  if (activeTab && activeTab.url && (activeTab.url.startsWith('https://claude.ai/duet') || activeTab.url.startsWith('https://claude.ai/messages'))) {
     chrome.tabs.sendMessage(activeTab.id, { type: 'DUET_OPEN_SETTINGS' });
     window.close();
   } else {

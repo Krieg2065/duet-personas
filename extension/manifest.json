@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Duet Personas — Animated Bot Personas for Claude Duet",
   "short_name": "Duet Personas",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Unofficial extension that turns Claude Duet channels into animated geometric Bot personas & living dots using Claude's exact native colors.",
   "icons": {
     "16": "icons/icon16.png",

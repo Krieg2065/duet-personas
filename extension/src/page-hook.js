@@ -57,7 +57,7 @@
       } catch (_) {}
 
       const isDuetActivity =
-        window.location.pathname.startsWith('/duet') &&
+        (window.location.pathname.startsWith('/duet') || window.location.pathname.startsWith('/messages')) &&
         /\/(duet|chan_|channels?|messages?|completion|stream|tasks?)/i.test(urlStr) &&
         init &&
         init.method &&

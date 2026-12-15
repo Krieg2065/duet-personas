@@ -92,7 +92,7 @@ html.dp-active [data-dp-intercepted-create="true"] {
 
 /* ---------- In-Place Native Sidebar Enhancement (100% Native Drag & Drop, Sessions & Blue Dots) ---------- */
 
-html.dp-active nav[aria-label="Channels"] [data-part="rail-channels-line"] {
+html.dp-active nav [data-part="rail-channels-line"] {
   gap: 2px;
 }
 
